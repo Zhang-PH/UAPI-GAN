@@ -300,7 +300,7 @@ if __name__ == "__main__":
     optimizer_P = torch.optim.Adam(gen_p.parameters(), lr=1e-4)
     optimizer_G = torch.optim.Adam(gen.parameters(), lr=1e-4)
     optimizer_D = torch.optim.Adam(dis.parameters(), lr=1e-4)
-    optimizer_Z = torch.optim.Adam(gen_z.parameters(), lr=1e-4)
+    # optimizer_Z = torch.optim.Adam(gen_z.parameters(), lr=1e-4)
 
 
     # 记录损失曲线
@@ -386,7 +386,7 @@ if __name__ == "__main__":
             mse_loss = torch.mean(torch.square(y_u - u_tensor))
             mse_loss_z = torch.mean(torch.square(delta_z_u)) + torch.mean(torch.square(delta_z_f))
             adv_loss = torch.mean(torch.mean(u_d_sig) + torch.mean(f_d_sig))
-            g_loss = torch.mean(u_d_sig) + torch.mean(f_d_sig) - 0.5 * mse_loss_z
+            g_loss = torch.mean(u_d_sig) + torch.mean(f_d_sig) + 0.5 * mse_loss_z
             g_loss.backward(retain_graph=True)
             optimizer_G.step()
             optimizer_P.step()
@@ -444,7 +444,7 @@ if __name__ == "__main__":
 
         # 清空梯度缓存
         optimizer_D.zero_grad()
-        optimizer_Z.zero_grad()
+        # optimizer_Z.zero_grad()
 
         d_loss.backward(retain_graph=True)
         z_loss.backward()
@@ -452,7 +452,7 @@ if __name__ == "__main__":
         # 更新生成器参数
         # optimizer_P.step()
         # optimizer_G.step()
-        optimizer_Z.step()
+        # optimizer_Z.step()
         optimizer_D.step()
 
         z_star = torch.randn((X_star_tensor.shape[0], 1)).float().to(device)

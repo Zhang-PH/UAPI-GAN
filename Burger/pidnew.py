@@ -178,7 +178,7 @@ class Burgers_PID():
             mse_loss = torch.nn.functional.mse_loss(y_pred, y)
             adv_loss = self.generator_loss(fake_logits_u, fake_logits_f)
 
-            g_loss = adv_loss - self.lambda_q * mse_loss_Z
+            g_loss = adv_loss + self.lambda_q * mse_loss_Z
 
             g_loss.backward(retain_graph=True)
             self.G_optimizer.step()
@@ -186,15 +186,15 @@ class Burgers_PID():
             return g_loss, adv_loss, mse_loss
     
     def train_qnet(self, x, y):
-        self.Q_optimizer.zero_grad()
+        # self.Q_optimizer.zero_grad()
         Q_noise = self.sample_noise(number=x.shape[0])
         _, _, u_f, Q_noise_f = self.n_phy_prob(self.train_x_f)
         y_pred = self.G.forward(torch.cat([x, Q_noise], dim=1))
         z_pred = self.Q.forward(torch.cat([x, y_pred], dim=1))
         z_pred_f = self.Q.forward(torch.cat([self.train_x_f, u_f], dim=1))
         q_loss = torch.nn.functional.mse_loss(z_pred, Q_noise) + torch.nn.functional.mse_loss(z_pred_f, Q_noise_f)
-        q_loss.backward()
-        self.Q_optimizer.step()
+        # q_loss.backward()
+        # self.Q_optimizer.step()
         return q_loss
     
     def train(self):

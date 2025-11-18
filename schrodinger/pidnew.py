@@ -259,7 +259,7 @@ class Schrodinger_PID():
             self.G_optimizer.zero_grad()
 
             # physics loss for collocation points
-            nphy_u_xf, nphy_v_xf, phyloss_u_xf, phyloss_v_xf, y_pred_xf, _ = self.n_phy_prob(self.train_x_f)
+            nphy_u_xf, nphy_v_xf, phyloss_u_xf, phyloss_v_xf, y_pred_xf, G_noise_f = self.n_phy_prob(self.train_x_f)
             fake_logits_f = self.D.forward(torch.cat([self.train_x_f, y_pred_xf, nphy_u_xf, nphy_v_xf], dim=1))
 
             # physics loss for boundary points
@@ -267,14 +267,15 @@ class Schrodinger_PID():
             fake_logits_x0 = self.D.forward(torch.cat([x, y_pred_x0, nphy_u_x0, nphy_v_x0], dim=1))
 
             z_pred = self.Q.forward(torch.cat([x, y_pred_x0], dim=1))
-            mse_loss_Z = torch.nn.functional.mse_loss(z_pred, G_noise)
+            z_pred_f = self.Q.forward(torch.cat([self.train_x_f, y_pred_xf], dim=1))
+            mse_loss_Z = torch.nn.functional.mse_loss(z_pred, G_noise) + torch.nn.functional.mse_loss(z_pred_f, G_noise_f)
 
             mse_loss = torch.nn.functional.mse_loss(y_pred_x0, y)
             adv_loss = self.generator_loss(fake_logits_x0, fake_logits_f)
 
             b_loss = self.boundary_loss()
 
-            g_loss = adv_loss - self.lambda_q * mse_loss_Z + b_loss
+            g_loss = adv_loss + self.lambda_q * mse_loss_Z + b_loss
 
             g_loss.backward(retain_graph=True)
             self.G_optimizer.step()
@@ -282,13 +283,13 @@ class Schrodinger_PID():
             return g_loss, adv_loss, mse_loss
 
     def train_qnet(self, x, y):
-        self.Q_optimizer.zero_grad()
+        # self.Q_optimizer.zero_grad()
         Q_noise = self.sample_noise(number=x.shape[0])
         y_pred = self.G.forward(torch.cat([x, Q_noise], dim=1))
         z_pred = self.Q.forward(torch.cat([x, y_pred], dim=1))
         q_loss = torch.nn.functional.mse_loss(z_pred, Q_noise)
-        q_loss.backward()
-        self.Q_optimizer.step()
+        # q_loss.backward()
+        # self.Q_optimizer.step()
         return q_loss
 
     def train(self):

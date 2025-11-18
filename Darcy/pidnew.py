@@ -253,7 +253,7 @@ class Darcy_PID:
             self.kG_optimizer.zero_grad()
 
             # physics loss for collocation points
-            n_phy, phyloss, u_f, _ = self.n_phy_prob(self.train_x_f, self.G,
+            n_phy, phyloss, u_f, G_noise_f = self.n_phy_prob(self.train_x_f, self.G,
                                                      self.kG, self.lambda_prob)
             fake_logits_f = self.D.forward(torch.cat([self.train_x_f, u_f, n_phy], dim=1))
 
@@ -262,7 +262,8 @@ class Darcy_PID:
             fake_logits_u = self.D.forward(torch.cat([x, y_pred, n_phy], dim=1))
 
             z_pred = self.Q.forward(torch.cat([x, y_pred], dim=1))
-            mse_loss_Z = torch.nn.functional.mse_loss(z_pred, G_noise)
+            z_pred_for = self.Q.forward(torch.cat([self.train_x_f, u_f], dim=1))
+            mse_loss_Z = torch.nn.functional.mse_loss(z_pred, G_noise) + torch.nn.functional.mse_loss(z_pred_for, G_noise_f)
 
             mse_loss = torch.nn.functional.mse_loss(y_pred, y)
             adv_loss = self.generator_loss(fake_logits_u, fake_logits_f)
@@ -274,7 +275,7 @@ class Darcy_PID:
 
             phy_loss = (phyloss ** 2).mean()
 
-            g_loss = adv_loss - self.lambda_q * mse_loss_Z + boundary_loss  # todo + to -
+            g_loss = adv_loss + self.lambda_q * mse_loss_Z + boundary_loss
 
             g_loss.backward(retain_graph=True)
 
@@ -284,13 +285,13 @@ class Darcy_PID:
         return g_loss, adv_loss, mse_loss
 
     def train_qnet(self, x, y):
-        self.Q_optimizer.zero_grad()
+        # self.Q_optimizer.zero_grad()
         Q_noise = self.sample_noise(number=x.shape[0])
         y_pred = self.G.forward(torch.cat([x, Q_noise], dim=1))
         z_pred = self.Q.forward(torch.cat([x, y_pred], dim=1))
         q_loss = torch.nn.functional.mse_loss(z_pred, Q_noise)
-        q_loss.backward()
-        self.Q_optimizer.step()
+        # q_loss.backward()
+        # self.Q_optimizer.step()
         return q_loss
 
     def train(self):
